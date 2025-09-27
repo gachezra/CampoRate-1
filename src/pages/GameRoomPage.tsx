@@ -8,7 +8,7 @@ import { LoadingSpinner } from '../components/LoadingSpinner';
 import { Modal } from '../components/Modal';
 import { useUser } from '../hooks/useUser';
 import { useGameRoom } from '../hooks/useGameRoom';
-import { makeMove, startGame, terminateRoom, changeSuit, answerQuestion, joinRoom } from '../utils/api';
+import { makeMove, startGame, terminateRoom, changeSuit, answerQuestion, joinRoom, MakeMoveResponse } from '../utils/api';
 import { Card, GameMove } from '../types';
 import { CARD_SUITS } from '../utils/constants';
 import toast from 'react-hot-toast';
@@ -37,10 +37,14 @@ export const GameRoomPage: React.FC = () => {
   const [joinError, setJoinError] = useState<string | null>(null);
   // Show join modal if user is not in the room
   useEffect(() => {
+        console.log(
+      'Cheki: room:%s user:%s list:%s',
+      JSON.stringify(room),
+      JSON.stringify(user)
+    );
     if (
       room &&
       user &&
-      !playerList.some(p => p.userId === user.id) &&
       room.owner !== user.id
     ) {
       setShowJoinModal(true);
@@ -127,21 +131,6 @@ export const GameRoomPage: React.FC = () => {
 
   const handleDropCard = async () => {
     if (!room || !user || selectedCards.length === 0) return;
-    
-  // Check for special cards that need additional input
-  const hasAce = selectedCards.some(card => typeof card === 'string' && card.startsWith('A'));
-  const hasQuestion = selectedCards.some(card => typeof card === 'string' && (card.startsWith('8') || card.startsWith('Q')));
-
-    if (hasAce) {
-      setShowSuitSelector(true);
-      return;
-    }
-
-    if (hasQuestion) {
-      setShowQuestionModal(true);
-      return;
-    }
-
     await performMove('drop');
   };
 
@@ -152,7 +141,6 @@ export const GameRoomPage: React.FC = () => {
 
   const performMove = async (action: 'drop' | 'pick', extraData?: any) => {
     if (!room || !user) return;
-    
     setIsActionLoading(true);
     try {
       const move: GameMove = {
@@ -160,25 +148,23 @@ export const GameRoomPage: React.FC = () => {
         userId: user.id,
         cards: action === 'drop' ? selectedCards : undefined
       };
-
-  await makeMove(room.roomId, move);
-      
-      // Handle special actions after the move
-      if (extraData?.suit) {
-        await changeSuit(room.roomId, user.id, extraData.suit);
+      // Send move to backend and get response
+      const response: MakeMoveResponse = await makeMove(room.roomId, move);
+      // Check backend response for special actions
+      if (response?.awaitingSpecialAction) {
+        if (response.specialCard && response.specialCard.charAt(0) === 'A') {
+          setShowSuitSelector(true);
+        } else if (response.specialCard && ['8', 'Q'].includes(response.specialCard.charAt(0))) {
+          setShowQuestionModal(true);
+        }
+      } else {
+        setShowSuitSelector(false);
+        setShowQuestionModal(false);
+        setSelectedCards([]);
+        setQuestionAnswer('');
+        toast.success(`${action === 'drop' ? 'Card dropped' : 'Card picked'} successfully!`);
+        updateGameState();
       }
-      
-      if (extraData?.answer) {
-        await answerQuestion(room.roomId, user.id, extraData.answer);
-      }
-
-      setSelectedCards([]);
-      setShowSuitSelector(false);
-      setShowQuestionModal(false);
-      setQuestionAnswer('');
-      
-      toast.success(`${action === 'drop' ? 'Card dropped' : 'Card picked'} successfully!`);
-      updateGameState();
     } catch (error: any) {
       toast.error(error.response?.data?.message || `Failed to ${action} card`);
     } finally {
@@ -187,15 +173,39 @@ export const GameRoomPage: React.FC = () => {
   };
 
   const handleSuitSelection = async (suit: string) => {
-    await performMove('drop', { suit });
+    if (!room || !user) return;
+    setIsActionLoading(true);
+    try {
+      await changeSuit(room.roomId, user.id, suit);
+      setShowSuitSelector(false);
+      setSelectedCards([]);
+      toast.success('Suit changed!');
+      updateGameState();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to change suit');
+    } finally {
+      setIsActionLoading(false);
+    }
   };
 
   const handleQuestionSubmit = async () => {
-    if (!questionAnswer.trim()) {
+    if (!questionAnswer.trim() || !room || !user) {
       toast.error('Please enter an answer');
       return;
     }
-    await performMove('drop', { answer: questionAnswer.trim() });
+    setIsActionLoading(true);
+    try {
+      await answerQuestion(room.roomId, user.id, questionAnswer.trim());
+      setShowQuestionModal(false);
+      setQuestionAnswer('');
+      setSelectedCards([]);
+      toast.success('Answer submitted!');
+      updateGameState();
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'Failed to submit answer');
+    } finally {
+      setIsActionLoading(false);
+    }
   };
 
   if (isLoading) {

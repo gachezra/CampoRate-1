@@ -2,6 +2,12 @@ import axios from 'axios';
 import { API_ROUTES } from './constants';
 import { Room, GameStats, GameMove, Card } from '../types';
 
+// Response type for makeMove
+export interface MakeMoveResponse {
+  awaitingSpecialAction?: boolean;
+  specialCard?: string | null;
+}
+
 const api = axios.create({
   timeout: 10000,
 });
@@ -52,8 +58,10 @@ export const getGameData = async (roomId: string): Promise<Room> => {
   return response.data;
 };
 
-export const makeMove = async (roomId: string, move: GameMove): Promise<void> => {
-  await api.post(API_ROUTES.makeMove(roomId), move);
+export const makeMove = async (roomId: string, move: GameMove): Promise<MakeMoveResponse> => {
+  const response = await api.post(API_ROUTES.makeMove(roomId), move);
+  // The backend should return { awaitingSpecialAction, specialCard } if special action is needed
+  return response.data;
 };
 
 export const callNikoKadi = async (roomId: string, userId: string, targetPlayerId: string): Promise<void> => {

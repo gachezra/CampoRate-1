@@ -9,7 +9,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-Express-339933?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![Hosted](https://img.shields.io/badge/Hosted_on-Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)](https://render.com/)
 
-**🚀 Play Live:** [kadi.pexmon.one](https://kadi.pexmon.one) | **🎯 Backend:** [niko-kadi.onrender.com](https://niko-kadi.onrender.com)
+**🚀 Play Live:** [kadi.pexmon.one](https://kadi.pexmon.one)
 
 *The most addictive multiplayer card game you've never heard of... until now! 🔥*
 
